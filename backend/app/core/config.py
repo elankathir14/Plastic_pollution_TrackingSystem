@@ -1,5 +1,3 @@
-
-import os
 from pathlib import Path
 from pydantic_settings import BaseSettings
 
@@ -19,7 +17,7 @@ class Settings(BaseSettings):
     APP_NAME: str = "AquaTrace AI - Marine Plastic Intelligence"
     VERSION: str = "1.0.0"
     API_PREFIX: str = "/api"
-    DEBUG: bool = True
+    DEBUG: bool = False
 
     ALLOWED_ORIGINS: str = (
         "http://localhost:5173,"
@@ -28,10 +26,7 @@ class Settings(BaseSettings):
     )
 
     # Database
-    DATABASE_URL: str = os.getenv(
-        "DATABASE_URL",
-        f"sqlite:///{BASE_DIR / 'marine_pollution.db'}"
-    )
+    DATABASE_URL: str = f"sqlite:///{BASE_DIR / 'marine_pollution.db'}"
 
     # Security — credentials must come from environment variables
     SECRET_KEY: str = ""
@@ -44,7 +39,7 @@ class Settings(BaseSettings):
     MODEL_DIR: Path = MODEL_DIR
 
     # AI Detection - YOLO
-    YOLO_MODEL_NAME: str = os.getenv("YOLO_MODEL_NAME", "yolov8n.pt")
+    YOLO_MODEL_NAME: str = "yolov8n.pt"
     DEFAULT_CONF_THRESHOLD: float = 0.28
     DEFAULT_IOU_THRESHOLD: float = 0.45
     MAX_IMAGE_SIZE_BYTES: int = 15 * 1024 * 1024
@@ -60,7 +55,7 @@ class Settings(BaseSettings):
     DBSCAN_MIN_SAMPLES: int = 2
 
     # Environmental Drift
-    COPERNICUS_API_KEY: str = os.getenv("COPERNICUS_API_KEY", "")
+    COPERNICUS_API_KEY: str = ""
     USE_ENVIRONMENTAL_FALLBACK: bool = True
 
     model_config = {
