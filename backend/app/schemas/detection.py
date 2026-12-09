@@ -1,6 +1,8 @@
-from pydantic import BaseModel, Field
-from typing import List, Dict, Optional, Any
+
 from datetime import datetime
+from typing import List, Dict, Optional, Any
+
+from pydantic import BaseModel, Field
 
 
 class BoundingBox(BaseModel):
@@ -22,14 +24,14 @@ class BoundingBox(BaseModel):
 class ImageQualityMetrics(BaseModel):
     blur_variance: float
     is_blurry: bool
-    quality_score: float  # 0.0 to 1.0
-    quality_grade: str   # 'optimal', 'acceptable', 'degraded'
+    quality_score: float
+    quality_grade: str
     resolution: str
     aspect_ratio: float
     brightness_mean: float
     is_dark: bool
     is_overexposed: bool
-    warnings: List[str] = []
+    warnings: List[str] = Field(default_factory=list)
 
 
 class ExifMetadata(BaseModel):
@@ -81,14 +83,14 @@ class HotspotCluster(BaseModel):
     location_name: str
     observation_count: int
     total_waste_count: int
-    hotspot_priority_index: float  # 0.0 to 100.0
-    priority_level: str           # 'critical', 'high', 'medium', 'low'
+    hotspot_priority_index: float
+    priority_level: str
     dominant_category: str
     dominant_category_name: str
     category_distribution: Dict[str, int]
     radius_meters: float
     explanation: str
-    supporting_observations: List[str] = []
+    supporting_observations: List[str] = Field(default_factory=list)
     last_observed_at: str
     updated_at: str
 
@@ -104,7 +106,7 @@ class TrajectoryPoint(BaseModel):
     wind_direction_deg: float
     uncertainty_radius_km: float
     beaching_probability_pct: float
-    nearest_coast_km: float
+    nearest_coast_km: Optional[float] = None
 
 
 class DriftPredictionResult(BaseModel):

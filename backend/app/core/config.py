@@ -1,10 +1,12 @@
+
 import os
 from pathlib import Path
 from pydantic_settings import BaseSettings
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent.parent
+
 UPLOAD_DIR = BASE_DIR / "uploads"
-ANNOTATED_DIR = BASE_DIR / "uploads" / "annotated"
+ANNOTATED_DIR = UPLOAD_DIR / "annotated"
 ML_DIR = BASE_DIR / "ml"
 MODEL_DIR = ML_DIR / "models"
 
@@ -19,12 +21,21 @@ class Settings(BaseSettings):
     API_PREFIX: str = "/api"
     DEBUG: bool = True
 
-    # Database
-    DATABASE_URL: str = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'marine_pollution.db'}")
+    ALLOWED_ORIGINS: str = (
+        "http://localhost:5173,"
+        "http://127.0.0.1:5173,"
+        "http://localhost:3000"
+    )
 
-    # Security
-    SECRET_KEY: str = os.getenv("SECRET_KEY", "aquatrace_marine_dev_secret_key_2026_9876543210")
-    ADMIN_API_KEY: str = os.getenv("ADMIN_API_KEY", "marine_admin_secure_key_2026")
+    # Database
+    DATABASE_URL: str = os.getenv(
+        "DATABASE_URL",
+        f"sqlite:///{BASE_DIR / 'marine_pollution.db'}"
+    )
+
+    # Security — credentials must come from environment variables
+    SECRET_KEY: str = ""
+    ADMIN_API_KEY: str = ""
 
     # Directories
     BASE_DIR: Path = BASE_DIR
@@ -32,12 +43,17 @@ class Settings(BaseSettings):
     ANNOTATED_DIR: Path = ANNOTATED_DIR
     MODEL_DIR: Path = MODEL_DIR
 
-    # AI Detection
+    # AI Detection - YOLO
     YOLO_MODEL_NAME: str = os.getenv("YOLO_MODEL_NAME", "yolov8n.pt")
     DEFAULT_CONF_THRESHOLD: float = 0.28
     DEFAULT_IOU_THRESHOLD: float = 0.45
-    MAX_IMAGE_SIZE_BYTES: int = 15 * 1024 * 1024  # 15 MB
+    MAX_IMAGE_SIZE_BYTES: int = 15 * 1024 * 1024
+    MAX_IMAGE_PIXELS: int = 40_000_000
     BLUR_THRESHOLD_LAPLACIAN: float = 65.0
+
+    # Gemini AI
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
 
     # Geospatial Clustering
     DBSCAN_EPS_KM: float = 2.5
@@ -48,8 +64,9 @@ class Settings(BaseSettings):
     USE_ENVIRONMENTAL_FALLBACK: bool = True
 
     model_config = {
-        "env_file": ".env",
-        "extra": "allow"
+        "env_file": BASE_DIR / "backend" / ".env",
+        "extra": "allow",
+        "case_sensitive": False
     }
 
 
