@@ -901,9 +901,13 @@ async def create_cleanup_activity(
         }
 
     except ValueError as exc:
+        before_path.unlink(missing_ok=True)
+        after_path.unlink(missing_ok=True)
         raise HTTPException(status_code=422, detail=str(exc))
 
     except Exception:
+        before_path.unlink(missing_ok=True)
+        after_path.unlink(missing_ok=True)
         logger.exception("Cleanup impact analysis failed")
         raise HTTPException(
             status_code=500,

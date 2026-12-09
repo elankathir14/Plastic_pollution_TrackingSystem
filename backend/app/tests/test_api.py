@@ -4,9 +4,11 @@ import os
 import sys
 from pathlib import Path
 from fastapi.testclient import TestClient
+from io import BytesIO
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
-
+from app.api import endpoints
 from main import app
 from app.core.config import settings
 from app.ai.detector import MarinePlasticDetector
@@ -116,3 +118,63 @@ def test_csv_export(monkeypatch):
     assert response.status_code == 200
     assert "text/csv" in response.headers["content-type"]
     assert "latitude,longitude" in response.text
+def test_cleanup_activity_failure_removes_uploaded_images(monkeypatch):
+    saved_paths = []
+
+    original_save = endpoints.save_validated_image
+
+    async def tracked_save(upload, prefix=""):
+        filename, path = await original_save(upload, prefix)
+        saved_paths.append(path)
+        return filename, path
+
+    def fail_analysis(**kwargs):
+        raise RuntimeError("Simulated cleanup analysis failure")
+
+    monkeypatch.setattr(
+        endpoints,
+        "save_validated_image",
+        tracked_save,
+    )
+
+    monkeypatch.setattr(
+        endpoints.impact_service,
+        "analyze_cleanup_event",
+        fail_analysis,
+    )
+
+    image_buffer = BytesIO()
+    Image.new("RGB", (10, 10), color="white").save(
+        image_buffer,
+        format="PNG",
+    )
+    image_content = image_buffer.getvalue()
+
+    response = client.post(
+        "/api/cleanup/activities",
+        data={
+            "title": "Test Cleanup",
+            "location_name": "Test Beach",
+            "latitude": "13.0500",
+            "longitude": "80.2824",
+            "event_date": "2026-12-09",
+            "organizer": "Test Team",
+            "volunteers_count": "5",
+        },
+        files={
+            "before_image": (
+                "before.png",
+                image_content,
+                "image/png",
+            ),
+            "after_image": (
+                "after.png",
+                image_content,
+                "image/png",
+            ),
+        },
+    )
+
+    assert response.status_code == 500
+    assert len(saved_paths) == 2
+    assert all(not path.exists() for path in saved_paths)
