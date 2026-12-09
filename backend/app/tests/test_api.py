@@ -2,6 +2,7 @@ import json
 import pytest
 import os
 import sys
+import sqlite3
 from pathlib import Path
 from fastapi.testclient import TestClient
 from io import BytesIO
@@ -15,6 +16,7 @@ from app.ai.detector import MarinePlasticDetector
 from app.geospatial.hotspot_engine import HotspotIntelligenceEngine, haversine_distance_km
 from app.geospatial.drift_predictor import PlasticDriftPredictor
 from app.services.cleanup_optimizer import CleanupOptimizationService
+from app.database.db import _migrate_cleanup_activities
 
 client = TestClient(app)
 
@@ -178,3 +180,68 @@ def test_cleanup_activity_failure_removes_uploaded_images(monkeypatch):
     assert response.status_code == 500
     assert len(saved_paths) == 2
     assert all(not path.exists() for path in saved_paths)
+def test_cleanup_migration_adds_columns_and_preserves_legacy_data(tmp_path):
+    db_path = tmp_path / "migration_test.db"
+
+    conn = sqlite3.connect(str(db_path))
+    conn.row_factory = sqlite3.Row
+
+    try:
+        conn.execute("""
+            CREATE TABLE cleanup_activities (
+                id TEXT PRIMARY KEY,
+                before_observation_id TEXT,
+                after_observation_id TEXT
+            )
+        """)
+
+        conn.execute("""
+            INSERT INTO cleanup_activities (
+                id,
+                before_observation_id,
+                after_observation_id
+            )
+            VALUES (?, ?, ?)
+        """, (
+            "test_cleanup_001",
+            "before_annotated.jpg",
+            "after_annotated.jpg"
+        ))
+
+        _migrate_cleanup_activities(conn)
+        conn.commit()
+
+        columns = {
+            row["name"]
+            for row in conn.execute(
+                "PRAGMA table_info(cleanup_activities)"
+            ).fetchall()
+        }
+
+        assert "before_annotated_filename" in columns
+        assert "after_annotated_filename" in columns
+
+        row = conn.execute("""
+            SELECT before_annotated_filename,
+                   after_annotated_filename
+            FROM cleanup_activities
+            WHERE id = ?
+        """, ("test_cleanup_001",)).fetchone()
+
+        assert row["before_annotated_filename"] == "before_annotated.jpg"
+        assert row["after_annotated_filename"] == "after_annotated.jpg"
+
+        _migrate_cleanup_activities(conn)
+        conn.commit()
+
+        updated_columns = {
+            row["name"]
+            for row in conn.execute(
+                "PRAGMA table_info(cleanup_activities)"
+            ).fetchall()
+        }
+
+        assert len(updated_columns) == len(columns)
+
+    finally:
+        conn.close()
