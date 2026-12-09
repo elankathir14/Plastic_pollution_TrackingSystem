@@ -68,18 +68,37 @@ app.include_router(api_router, prefix=settings.API_PREFIX)
 
 # Serve built frontend if dist directory exists (for all-in-one Render deployment)
 frontend_dist = settings.BASE_DIR / "frontend" / "dist"
+
 if frontend_dist.exists():
     logger.info(f"Serving built frontend from {frontend_dist}")
-    assets_dir = frontend_dist / "assets"
+    frontend_root = frontend_dist.resolve()
+
+    assets_dir = frontend_root / "assets"
+
     if assets_dir.exists():
-        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+        app.mount(
+            "/assets",
+            StaticFiles(directory=str(assets_dir)),
+            name="assets"
+        )
 
     @app.get("/{full_path:path}")
     async def serve_spa(full_path: str):
-        target = frontend_dist / full_path
-        if full_path and target.is_file():
-            return FileResponse(target)
-        return FileResponse(frontend_dist / "index.html")
+        try:
+            target = (frontend_root / full_path).resolve()
+
+            if (
+                full_path
+                and target.is_relative_to(frontend_root)
+                and target.is_file()
+            ):
+                return FileResponse(target)
+
+        except (OSError, RuntimeError, ValueError):
+            logger.warning("Invalid frontend asset path requested")
+
+        return FileResponse(frontend_root / "index.html")
+
 else:
     @app.get("/")
     async def root():
