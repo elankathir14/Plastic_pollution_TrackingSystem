@@ -9,6 +9,7 @@ from io import BytesIO
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+from app.database import db
 from app.api import endpoints
 from main import app
 from app.core.config import settings
@@ -242,6 +243,67 @@ def test_cleanup_migration_adds_columns_and_preserves_legacy_data(tmp_path):
         }
 
         assert len(updated_columns) == len(columns)
+
+    finally:
+        conn.close()
+def test_database_initialization_is_idempotent(tmp_path, monkeypatch):
+    test_db = tmp_path / "init_test.db"
+
+    monkeypatch.setattr(db, "DB_FILE", test_db)
+
+    # First initialization
+    db.init_db()
+
+    conn = sqlite3.connect(str(test_db))
+
+    try:
+        conn.execute("""
+            INSERT INTO observations (
+                id,
+                image_filename,
+                latitude,
+                longitude,
+                created_at
+            )
+            VALUES (?, ?, ?, ?, ?)
+        """, (
+            "init_test_observation",
+            "test.jpg",
+            13.05,
+            80.28,
+            "2026-12-09T10:00:00+00:00"
+        ))
+
+        conn.commit()
+    finally:
+        conn.close()
+
+    # Second initialization must preserve existing data.
+    db.init_db()
+
+    conn = sqlite3.connect(str(test_db))
+
+    try:
+        row = conn.execute(
+            "SELECT id FROM observations WHERE id = ?",
+            ("init_test_observation",)
+        ).fetchone()
+
+        assert row is not None
+
+        tables = {
+            item[0]
+            for item in conn.execute("""
+                SELECT name
+                FROM sqlite_master
+                WHERE type = 'table'
+            """).fetchall()
+        }
+
+        assert "observations" in tables
+        assert "hotspots" in tables
+        assert "cleanup_activities" in tables
+        assert "audit_logs" in tables
 
     finally:
         conn.close()
