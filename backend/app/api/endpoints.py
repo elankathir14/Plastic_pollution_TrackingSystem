@@ -1502,19 +1502,28 @@ async def export_data_csv(
 # SYSTEM HEALTH
 # ---------------------------------------------------------
 
+
 @router.get("/health")
 async def health_check():
     database_status = "unknown"
+    conn = None
 
     try:
         conn = get_db_connection()
         conn.execute("SELECT 1")
         database_status = "connected"
-        conn.close()
 
     except Exception:
         database_status = "unavailable"
         logger.exception("Health check database failure")
+
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                logger.exception("Health check database connection close failed")
+                database_status = "unavailable"
 
     return {
         "status": "online" if database_status == "connected" else "degraded",
