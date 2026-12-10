@@ -135,22 +135,66 @@ export async function submitCitizenReport(formData: FormData): Promise<any> {
   return res.json();
 }
 
-export async function fetchCitizenReports(status?: string): Promise<{ count: number; reports: CitizenReport[] }> {
-  const url = status ? `${API_BASE}/reports?status=${status}` : `${API_BASE}/reports`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error('Failed to fetch citizen reports');
+
+export async function fetchCitizenReports(
+  status?: string,
+  adminKey?: string
+): Promise<{ count: number; reports: CitizenReport[] }> {
+  const url = status
+    ? `${API_BASE}/reports?status=${encodeURIComponent(status)}`
+    : `${API_BASE}/reports`;
+
+  const res = await fetch(url, {
+    headers: {
+      'X-Admin-API-Key': adminKey || ''
+    }
+  });
+
+  if (!res.ok) {
+    let message = 'Failed to fetch citizen reports';
+    try {
+      const error = await res.json();
+      message = error.detail || message;
+    } catch {
+      // Keep the fallback message if the response is not JSON.
+    }
+    throw new Error(message);
+  }
+
   return res.json();
 }
 
-export async function updateReportStatus(reportId: string, status: string, notes = ''): Promise<any> {
+export async function updateReportStatus(
+  reportId: string,
+  status: string,
+  notes = '',
+  adminKey?: string
+): Promise<any> {
   const formData = new FormData();
   formData.append('status', status);
   formData.append('admin_notes', notes);
 
-  const res = await fetch(`${API_BASE}/reports/${reportId}/status`, {
-    method: 'PATCH',
-    body: formData
-  });
-  if (!res.ok) throw new Error('Failed to update report status');
+  const res = await fetch(
+    `${API_BASE}/reports/${encodeURIComponent(reportId)}/status`,
+    {
+      method: 'PATCH',
+      headers: {
+        'X-Admin-API-Key': adminKey || ''
+      },
+      body: formData
+    }
+  );
+
+  if (!res.ok) {
+    let message = 'Failed to update report status';
+    try {
+      const error = await res.json();
+      message = error.detail || message;
+    } catch {
+      // Keep the fallback message if the response is not JSON.
+    }
+    throw new Error(message);
+  }
+
   return res.json();
 }

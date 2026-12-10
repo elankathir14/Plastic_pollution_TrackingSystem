@@ -21,18 +21,27 @@ interface AdminPageProps {
   onToast: (type: 'success' | 'warning' | 'error' | 'info', title: string, message?: string) => void;
 }
 
+
 export const AdminPage: React.FC<AdminPageProps> = ({ language, onToast }) => {
   const [reports, setReports] = useState<CitizenReport[]>([]);
   const [filterStatus, setFilterStatus] = useState<string>('all');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [adminKey, setAdminKey] = useState('');
+  const [keyInput, setKeyInput] = useState('');
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   const t = translations[language];
 
   const loadReports = async () => {
+    if (!adminKey) return;
+
     try {
       setLoading(true);
-      const res = await fetchCitizenReports(filterStatus === 'all' ? undefined : filterStatus);
+      const res = await fetchCitizenReports(
+        filterStatus === 'all' ? undefined : filterStatus,
+        adminKey
+      );
       setReports(res.reports);
     } catch (err: any) {
       onToast('error', 'Failed to load reports', err.message);
@@ -41,20 +50,64 @@ export const AdminPage: React.FC<AdminPageProps> = ({ language, onToast }) => {
     }
   };
 
+  const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
+  event.preventDefault();
+
+  const enteredKey = keyInput.trim();
+
+  if (!enteredKey) {
+    onToast('warning', 'Admin key required', 'Enter your admin API key.');
+    return;
+  }
+
+  try {
+    setLoading(true);
+
+    const res = await fetchCitizenReports(undefined, enteredKey);
+
+    setAdminKey(enteredKey);
+    setReports(res.reports);
+    setKeyInput('');
+    setIsAuthenticated(true);
+
+    onToast('success', 'Login successful', 'Admin access granted.');
+  } catch (err: any) {
+    onToast('error', 'Login failed', err.message);
+  } finally {
+    setLoading(false);
+  }
+};
+
+  const handleLogout = () => {
+    setAdminKey('');
+    setKeyInput('');
+    setReports([]);
+    setIsAuthenticated(false);
+    setLoading(false);
+    onToast('info', 'Logged out', 'Admin session ended.');
+  };
+
   useEffect(() => {
-    loadReports();
-  }, [filterStatus]);
+    if (isAuthenticated) {
+      loadReports();
+    }
+  }, [filterStatus, isAuthenticated]);
 
   const handleStatusChange = async (reportId: string, newStatus: string) => {
     try {
       setActionLoading(reportId);
-      await updateReportStatus(reportId, newStatus, `Action taken by field administrator at ${new Date().toLocaleTimeString()}`);
+      await updateReportStatus(
+        reportId,
+        newStatus,
+        `Action taken by field administrator at ${new Date().toLocaleTimeString()}`,
+        adminKey
+      );
       onToast(
         'success',
-        language === 'en' ? 'Status Updated' : 'நிலை புதுப்பிக்கப்பட்டது',
+        language === 'en' ? 'Status Updated' : 'Status Updated',
         `Report marked as ${newStatus}.`
       );
-      loadReports();
+      await loadReports();
     } catch (err: any) {
       onToast('error', 'Update error', err.message);
     } finally {
@@ -62,8 +115,42 @@ export const AdminPage: React.FC<AdminPageProps> = ({ language, onToast }) => {
     }
   };
 
+
   return (
     <div className="space-y-8 pb-16">
+      {!isAuthenticated ? (
+        <div className="max-w-md mx-auto mt-16 glass-panel p-8 rounded-2xl border border-cyan-900/40">
+          <div className="flex flex-col items-center text-center mb-6">
+            <ShieldCheck className="w-12 h-12 text-cyan-400 mb-3" />
+            <h2 className="text-xl font-bold text-white">Admin Authentication</h2>
+            <p className="text-sm text-slate-400 mt-2">
+              Enter your administrator API key to access the report queue.
+            </p>
+          </div>
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <input
+              type="password"
+              value={keyInput}
+              onChange={(event) => setKeyInput(event.target.value)}
+              placeholder="Enter admin API key"
+              autoComplete="current-password"
+              className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500"
+              required
+            />
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white font-bold"
+            >
+              {loading ? 'Authenticating...' : 'Login'}
+            </button>
+          </form>
+        </div>
+      ) : (
+        <>
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -171,11 +258,18 @@ export const AdminPage: React.FC<AdminPageProps> = ({ language, onToast }) => {
 
                   {/* Body Content & Image Thumbnail */}
                   <div className="flex flex-col sm:flex-row gap-4 pt-2 border-t border-slate-800">
-                    <img
-                      src={rep.image_url}
-                      alt="Citizen submission"
-                      className="w-32 h-24 object-cover rounded-xl bg-slate-950 border border-slate-800 shrink-0"
-                    />
+
+<img
+  src={rep.image_url}
+  alt="Citizen submission"
+  onError={(event) => {
+    event.currentTarget.onerror = null;
+    event.currentTarget.src =
+      'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="128" height="96" viewBox="0 0 128 96"%3E%3Crect width="128" height="96" fill="%230f172a"/%3E%3Ctext x="64" y="48" fill="%2394a3b8" font-size="11" text-anchor="middle" dominant-baseline="middle"%3EImage unavailable%3C/text%3E%3C/svg%3E';
+  }}
+  className="w-32 h-24 object-cover rounded-xl bg-slate-950 border border-slate-800 shrink-0"
+/>
+
 
                     <div className="space-y-2 text-xs flex-1">
                       <p className="text-slate-300 leading-relaxed">
@@ -205,7 +299,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ language, onToast }) => {
             {language === 'en' ? 'No reports found matching selected criteria.' : 'அறிக்கைகள் எதுவும் இல்லை.'}
           </div>
         )}
-      </div>
+            </div>
+        </>
+      )}
     </div>
   );
 };
