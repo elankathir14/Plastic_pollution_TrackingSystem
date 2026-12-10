@@ -2,6 +2,11 @@
 
 **Tagline:** *Detect. Track. Predict. Protect Our Oceans.*
 
+
+🌐 Live Demo: https://plastic-pollution-trackingsystem.netlify.app/
+
+Explore the live application and its marine plastic pollution monitoring features.
+
 ---
 
 ## 🌊 Overview
